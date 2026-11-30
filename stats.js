@@ -37,7 +37,7 @@ function bars(data, fmt) {
     <div class="sub">Максимум: ${fmt(max)}</div>`;
 }
 const chart = (title, html) => `<div class="card pad chart"><b>${title}</b>${html}</div>`;
-const top = (title, rows, fmt) => rows.length ? `<div class="card pad"><b>${title}</b><ol class="top">${rows.map(([n, v]) => `<li><span>${esc(n)}</span><b>${fmt(v)}</b></li>`).join('')}</ol></div>` : '';
+const top = (title, rows, fmt) => rows.length ? `<div class="card pad"><b>${title}</b><ol class="toplist">${rows.map(([n, v]) => `<li><span>${esc(n)}</span><b>${fmt(v)}</b></li>`).join('')}</ol></div>` : '';
 
 export async function renderStats() {
   const p = store.get('statPeriod', 'week'), from = fromOf(p), now = Date.now();

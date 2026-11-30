@@ -28,3 +28,24 @@ export function bindTimers(view, refresh) {
   });
   setInterval(() => { if (location.hash === '#/timers' && !/INPUT/.test(document.activeElement.tagName)) refresh(); }, 30000);
 }
+
+// Сигнал, когда позиция впервые достигает порога «Долго» (пока приложение открыто)
+const notified = new Set();
+function beep() {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+    o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = 0.15;
+    o.start(); o.stop(a.currentTime + 0.25); setTimeout(() => a.close(), 500);
+  } catch {}
+}
+export function startAlerts() {
+  const check = async () => {
+    if (!store.get('settings', {}).soundEnabled) return;
+    const l = limits().long, now = Date.now();
+    for (const o of await getActiveOrders()) for (const i of o.items) {
+      if (i.status === 'served' || notified.has(i.id) || (now - i.addedAt) / 60000 < l) continue;
+      notified.add(i.id); beep(); toast(`Стол ${o.tableNumber}: «${i.nameSnapshot}» ждёт уже ${Math.floor((now - i.addedAt) / 60000)} мин`, 4000);
+    }
+  };
+  setInterval(() => check().catch(() => {}), 30000);
+}

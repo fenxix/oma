@@ -1,7 +1,7 @@
 import { tx, wrap, dbAll } from './database.js';
 
-// Стартовое место для нового стола (сетка 4 в ряд), потом пользователь двигает сам. Позиция — % от плана.
-export const slot = i => ({ positionX: 14 + (i % 4) * 24, positionY: 14 + (Math.floor(i / 4) % 4) * 22 });
+// Стартовое место для нового стола (сетка 3 в ряд), потом пользователь двигает сам. Позиция — % от плана.
+export const slot = i => ({ positionX: 18 + (i % 3) * 32, positionY: 14 + (Math.floor(i / 3) % 4) * 24 });
 export const getTables = async () => (await dbAll('tables')).sort((a, b) => a.number - b.number);
 
 export const addTable = () => tx(['tables'], async T => {

@@ -5,7 +5,8 @@ const list = async () => (await dbAll('notes')).sort((a, b) => b.updatedAt - a.u
 const save = n => tx(['notes'], async N => {
   const now = Date.now();
   if (n.id) return wrap(N.put({ ...(await wrap(N.get(n.id))), ...n, updatedAt: now }));
-  return wrap(N.add({ tableId: null, ...n, createdAt: now, updatedAt: now }));
+  const { id: _noId, ...rest } = n; // id: undefined ломает автонумерацию IndexedDB
+  return wrap(N.add({ tableId: null, ...rest, createdAt: now, updatedAt: now }));
 });
 const del = id => tx(['notes'], N => wrap(N.delete(id)));
 
@@ -47,22 +48,5 @@ export function bindNotes(view, refresh) {
     if (e.target.closest('[data-anote]')) return noteSheet(null, refresh);
     const b = e.target.closest('[data-enote]');
     if (b) noteSheet((await list()).find(n => n.id === +b.dataset.enote), refresh);
-  });
-}
-
-// --- Настройки ---
-export async function renderSettings() {
-  const c = store.get('settings', {});
-  return `<div class="row"><h1 class="h1">Настройки</h1><button class="mini" data-go="more">Назад</button></div>
-    <div class="card pad" style="margin-top:14px"><label class="lbl" for="sw">Ваше имя</label><input id="sw" value="${esc(c.waiterName || '')}" placeholder="Например: Айгерим">
-    <label class="lbl" for="sr">Название ресторана</label><input id="sr" value="${esc(c.restaurantName || '')}">
-    <p class="sub">Валюта: тенге (₸). Оплата заработка выбирается на экране смены, пороги таймеров на экране таймеров.</p></div>`;
-}
-export function bindSettings(view) {
-  view.addEventListener('change', e => {
-    const k = { sw: 'waiterName', sr: 'restaurantName' }[e.target.id];
-    if (!k) return;
-    store.set('settings', { ...store.get('settings', {}), [k]: e.target.value.trim() });
-    toast('Сохранено');
   });
 }

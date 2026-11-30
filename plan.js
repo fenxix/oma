@@ -1,6 +1,7 @@
 import { toast, esc } from './utils.js';
 import { getTables, addTable, updateTable, deleteTable } from './tables.js';
-import { getActiveOrders } from './orders.js';
+import { getActiveOrders, tableState } from './orders.js';
+import { limits } from './timers.js';
 
 export const st = { edit: false, sel: null, del: false };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -12,9 +13,9 @@ export function renderPlan(tables, orders) {
   const busy = new Map(orders.map(o => [o.tableId, o]));
   const sel = tables.find(t => t.id === st.sel);
   const cells = tables.map(t => {
-    const o = busy.get(t.id);
-    return `<div class="tbl ${t.shape} ${o ? 'busy' : ''} ${t.id === st.sel && st.edit ? 'sel' : ''}" data-id="${t.id}" data-num="${t.number}"
-      style="left:${t.positionX}%;top:${t.positionY}%;width:${t.width}px;height:${t.height}px"><b>${esc(t.number)}</b><small>${o ? o.items.length + ' поз.' : 'свободен'}</small></div>`;
+    const o = busy.get(t.id), s = o ? tableState(o, limits().long) : null;
+    return `<div class="tbl ${t.shape} ${o ? 'busy st-' + s.k : ''} ${t.id === st.sel && st.edit ? 'sel' : ''}" data-id="${t.id}" data-num="${t.number}"
+      style="left:clamp(${t.width / 2}px,${t.positionX}%,calc(100% - ${t.width / 2}px));top:clamp(${t.height / 2}px,${t.positionY}%,calc(100% - ${t.height / 2}px));width:${t.width}px;height:${t.height}px"><b>${esc(t.number)}</b><small>${o ? s.t : 'свободен'}</small></div>`;
   }).join('');
   const hint = tables.length ? '' : `<div class="plan-empty"><b>Зал пуст</b><p>Нажмите «Расставить», затем «+ Стол», и двигайте столы пальцем.</p></div>`;
   const tool = st.edit && sel ? `
@@ -74,8 +75,9 @@ export function bindPlan(view, refresh, openTable) {
   });
   view.addEventListener('pointermove', e => {
     if (!drag) return;
-    drag.x = clamp((e.clientX - drag.r.left) / drag.r.width * 100, 5, 95);
-    drag.y = clamp((e.clientY - drag.r.top) / drag.r.height * 100, 5, 95);
+    const hw = drag.el.offsetWidth / 2 / drag.r.width * 100, hh = drag.el.offsetHeight / 2 / drag.r.height * 100;
+    drag.x = clamp((e.clientX - drag.r.left) / drag.r.width * 100, hw, 100 - hw);
+    drag.y = clamp((e.clientY - drag.r.top) / drag.r.height * 100, hh, 100 - hh);
     drag.moved = true;
     drag.el.style.left = drag.x + '%'; drag.el.style.top = drag.y + '%';
   });

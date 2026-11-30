@@ -1,6 +1,6 @@
 import { tx, wrap, dbAll, dbIndex } from './database.js';
 import { slot } from './tables.js';
-import { getMenu } from './menu.js';
+import { getMenu, getCategories } from './menu.js';
 
 const DONE = ['paid', 'closed'];
 // "2x кофе" -> 2 штуки; остальное — одна штука
@@ -13,6 +13,7 @@ export function parseLine(s) {
 export async function saveQuickOrder({ number, lines, comment }) {
   const now = Date.now();
   const menu = await getMenu();
+  const stageOf = new Map((await getCategories()).map(c => [c.id, c.servingStage]));
   return tx(['tables', 'orders', 'orderItems'], async (T, O, I) => {
     let table = (await wrap(T.index('number').getAll(number)))[0];
     if (!table) {
@@ -31,7 +32,7 @@ export async function saveQuickOrder({ number, lines, comment }) {
     for (const line of lines) {
       const { name, quantity } = parseLine(line);
       const m = menu.find(x => x.name.trim().toLowerCase() === name.toLowerCase()); // блюдо из меню — цена подставится сама
-      await wrap(I.add({ orderId, menuItemId: m ? m.id : null, nameSnapshot: m ? m.name : name, priceSnapshot: m ? m.price : 0, quantity, comment: '', servingStage: null, status: 'accepted', addedAt: now, updatedAt: now, servedAt: null }));
+      await wrap(I.add({ orderId, menuItemId: m ? m.id : null, nameSnapshot: m ? m.name : name, priceSnapshot: m ? m.price : 0, quantity, comment: '', servingStage: m ? (stageOf.get(m.categoryId) ?? null) : null, status: 'accepted', addedAt: now, updatedAt: now, servedAt: null }));
     }
     return orderId;
   });
@@ -81,3 +82,27 @@ export const payOrder = (id, method, total) => tx(['orders', 'shifts'], async (O
   Object.assign(o, { status: 'paid', paymentMethod: method, total, paidAt: now, updatedAt: now, shiftId: sh ? sh.id : null });
   await wrap(O.put(o));
 });
+
+// Состояние стола считается из позиций: принят / готовится / всё подано / долго ждут
+export function tableState(o, longMin) {
+  const now = Date.now(), un = o.items.filter(i => i.status !== 'served');
+  if (!un.length) return { k: 'served', t: 'Всё подано' };
+  if (un.some(i => (now - i.addedAt) / 60000 >= longMin)) return { k: 'alert', t: 'Долго ждут' };
+  if (o.items.some(i => i.status === 'cooking' || i.status === 'ready')) return { k: 'cooking', t: 'Готовится' };
+  return { k: 'ordered', t: 'Принят' };
+}
+// Отметить поданными сразу все позиции одного этапа
+export const serveGroup = (orderId, stage) => tx(['orderItems'], async I => {
+  const now = Date.now();
+  for (const i of await wrap(I.index('orderId').getAll(orderId))) {
+    if ((i.servingStage || null) === stage && i.status !== 'served') {
+      i.status = 'served'; i.updatedAt = now; i.servedAt = now;
+      await wrap(I.put(i));
+    }
+  }
+});
+export async function getPaidOrders(limit = 60) {
+  const list = (await dbAll('orders')).filter(o => o.status === 'paid').sort((a, b) => b.paidAt - a.paidAt).slice(0, limit);
+  for (const o of list) o.items = await dbIndex('orderItems', 'orderId', o.id);
+  return list;
+}

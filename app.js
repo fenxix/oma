@@ -1,6 +1,6 @@
 import { icon, toast, store, fmtDate, greeting, esc, hhmm, money, dur } from './utils.js';
 import { initRouter } from './router.js';
-import { getActiveOrders } from './orders.js';
+import { getActiveOrders, tableState } from './orders.js';
 import { getTables } from './tables.js';
 import { renderPlan, bindPlan } from './plan.js';
 import { openTable } from './table.js';
@@ -9,8 +9,10 @@ import { activeShift } from './shifts.js';
 import { renderStats, bindStats } from './stats.js';
 import { renderBackup, bindBackup, autoBackup } from './backup.js';
 import { renderMenu, bindMenu } from './menuview.js';
-import { renderTimers, bindTimers } from './timers.js';
-import { renderNotes, bindNotes, renderSettings, bindSettings } from './notes.js';
+import { renderTimers, bindTimers, startAlerts, limits } from './timers.js';
+import { renderNotes, bindNotes } from './notes.js';
+import { renderSettings, bindSettings } from './settings.js';
+import { renderOrders, bindOrders } from './ordersview.js';
 import { openQuick } from './quick.js';
 
 const NAV = [['hall', 'Зал', 'grid'], ['orders', 'Заказы', 'list'], ['add'], ['shift', 'Смена', 'clock'], ['more', 'Ещё', 'more']];
@@ -26,15 +28,15 @@ const screens = {
     const mode = store.get('hallMode', 'plan');
     const name = store.get('settings', {}).waiterName || '';
     const orders = await getActiveOrders(), tables = await getTables(), total = tables.length;
-    const pos = orders.reduce((s, o) => s + o.items.length, 0);
+    const lim = limits().long, waiting = orders.filter(o => o.items.some(i => i.status !== 'served')).length;
     const sh = await activeShift();
-    const ready = orders.reduce((s, o) => s + o.items.filter(i => i.status === 'ready').length, 0);
-    const stats = [['Свободно', Math.max(0, total - orders.length)], ['Заняты', orders.length], ['Позиций', pos], ['Готово', ready]];
+    const ready = orders.filter(o => o.items.some(i => i.status === 'ready')).length;
+    const stats = [['Свободно', Math.max(0, total - orders.length)], ['Заняты', orders.length], ['Ждут подачи', waiting], ['Готово', ready]];
     let body;
     if (mode === 'plan') body = renderPlan(tables, orders);
     else if (!orders.length) body = empty('list', 'Столов в работе нет', 'Нажмите «+» внизу и запишите первый заказ.');
     else body = `<div class="tables">${orders.map(o => `
-      <div class="card tcard" data-open="${esc(o.tableNumber)}"><div class="row"><b>Стол ${esc(o.tableNumber)}</b><span class="st">Принят</span></div>
+      <div class="card tcard" data-open="${esc(o.tableNumber)}"><div class="row"><b>Стол ${esc(o.tableNumber)}</b><span class="st st-${tableState(o, lim).k}">${tableState(o, lim).t}</span></div>
       <span class="sub">${hhmm(o.createdAt)} · ${o.items.length} ${plural(o.items.length, 'позиция', 'позиции', 'позиций')}</span></div>`).join('')}</div>`;
     return `
       <div class="row"><div>${head(greeting(name), fmtDate(new Date()))}</div>
@@ -45,14 +47,7 @@ const screens = {
         <button data-mode="grid" aria-pressed="${mode === 'grid'}">Сетка</button></div>
       ${mode === 'grid' && !orders.length ? `<div class="card">${body}</div>` : body}`;
   },
-  async orders() {
-    const orders = (await getActiveOrders()).reverse();
-    if (!orders.length) return head('Заказы', 'Активные заказы') + panel(empty('list', 'Активных заказов нет', 'Нажмите «+» внизу, чтобы записать заказ.'));
-    return head('Заказы', `Активных: ${orders.length}`) + `<div class="list">${orders.map(o => `
-      <div class="card ocard"><div class="row"><b>Стол ${esc(o.tableNumber)}</b><span class="sub">${hhmm(o.createdAt)}${o.total ? ' · ' + money(o.total) : ''}</span></div>
-      <ol>${o.items.map(i => `<li>${esc(i.nameSnapshot)}${i.quantity > 1 ? ` <span class="sub">× ${i.quantity}</span>` : ''}</li>`).join('')}</ol>
-      ${o.comment ? `<p class="sub">${esc(o.comment)}</p>` : ''}</div>`).join('')}</div>`;
-  },
+  orders: renderOrders,
   shift: renderShift,
   history: renderHistory,
   stats: renderStats,
@@ -103,7 +98,10 @@ bindBackup(view, () => router.refresh());
 bindMenu(view, () => router.refresh());
 bindTimers(view, () => router.refresh());
 bindNotes(view, () => router.refresh());
-bindSettings(view);
+bindSettings(view, () => router.refresh());
+bindOrders(view, () => router.refresh());
+startAlerts();
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__inst = e; });
 autoBackup().catch(() => {});
 
 const conn = document.getElementById('conn'), connText = document.getElementById('connText');
