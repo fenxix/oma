@@ -3,9 +3,10 @@ import { tx, wrap, dbAll } from './database.js';
 export const activeShift = async () => (await dbAll('shifts')).find(s => !s.endedAt) || null;
 
 // Вторую активную смену создать нельзя
-export const startShift = (salaryType, salaryValue, salaryPercent = 0) => tx(['shifts'], async S => {
+// meta — выбранная готовая смена: название и плановое время (для показа, на расчёт не влияет)
+export const startShift = (salaryType, salaryValue, salaryPercent = 0, meta = {}) => tx(['shifts'], async S => {
   if ((await wrap(S.getAll())).some(s => !s.endedAt)) return null;
-  const s = { startedAt: Date.now(), endedAt: null, salaryType, salaryValue, salaryPercent, totalSales: 0, tips: 0, orderCount: 0, duration: 0 };
+  const s = { startedAt: Date.now(), endedAt: null, salaryType, salaryValue, salaryPercent, totalSales: 0, tips: 0, orderCount: 0, duration: 0, name: meta.name || '', plannedFrom: meta.from || '', plannedTo: meta.to || '' };
   s.id = await wrap(S.add(s));
   return s;
 });

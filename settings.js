@@ -9,7 +9,7 @@ export async function renderSettings() {
   return `<div class="row"><h1 class="h1">Настройки</h1><button class="mini" data-go="more">Назад</button></div>
     <div class="card pad" style="margin-top:14px"><label class="lbl" for="sw">Ваше имя</label><input id="sw" value="${esc(c.waiterName || '')}" placeholder="Например: Айгерим">
       <label class="lbl" for="sr">Название ресторана</label><input id="sr" value="${esc(c.restaurantName || '')}">
-      <p class="sub">Валюта: тенге (₸). Оплата заработка выбирается на экране смены, пороги таймеров на экране таймеров.</p></div>
+      <p class="sub">Валюта: тенге (₸). Готовые смены и оплата настраиваются на экране «Смена», пороги таймеров на экране таймеров.</p></div>
     <div class="card pad" style="margin-top:10px"><label class="chk"><input type="checkbox" id="ssnd" ${c.soundEnabled ? 'checked' : ''}> Звуковой сигнал, когда позиция ждёт слишком долго</label>
       <p class="sub">Работает, пока приложение открыто на экране.</p></div>
     <div class="card pad" style="margin-top:10px"><b>Этапы подачи</b><p class="sub" style="margin:4px 0 8px">Порядок, в котором блюда подаются. Категории привязываются к этапам в «Моём меню».</p>
